@@ -1,5 +1,5 @@
 import { Settings, Users } from 'lucide-react';
-import type { NavGroup } from '@/types';
+import type { NavGroup } from '@/types/navigation';
 
 type Translator = (key: string) => string;
 

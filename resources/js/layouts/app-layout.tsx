@@ -1,7 +1,7 @@
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import useTranslation from '@/hooks/use-translation';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
-import type { BreadcrumbItem } from '@/types';
+import type { BreadcrumbItem } from '@/types/navigation';
 
 export default function AppLayout({
     breadcrumbs = [],

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/sidebar';
 import { getAppNavGroups } from '@/config/navigation';
 import useTranslation from '@/hooks/use-translation';
-import type { NavGroup } from '@/types';
+import type { NavGroup } from '@/types/navigation';
 
 export function AppSidebar() {
     const { t, locale } = useTranslation();

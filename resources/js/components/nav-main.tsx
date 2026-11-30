@@ -18,7 +18,7 @@ import {
     SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { toUrl } from '@/lib/utils';
-import type { NavGroup, NavItem } from '@/types';
+import type { NavGroup, NavItem } from '@/types/navigation';
 
 export function NavMain({
     items,
