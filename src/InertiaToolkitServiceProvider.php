@@ -27,5 +27,9 @@ class InertiaToolkitServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../database/seeders' => database_path('seeders'),
         ], 'inertia-toolkit-seeders');
+
+        $this->publishes([
+            __DIR__.'/../.agents/skills' => base_path('.agents/skills'),
+        ], 'inertia-toolkit-skills');
     }
 }
