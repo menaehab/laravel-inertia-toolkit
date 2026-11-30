@@ -47,6 +47,10 @@ class InertiaToolkitServiceProvider extends ServiceProvider
             __DIR__.'/../resources/js/hooks' => resource_path('js/hooks'),
         ], 'inertia-toolkit-ui');
 
+        $this->publishes([
+            __DIR__.'/../resources/lang' => lang_path(),
+        ], 'inertia-toolkit-lang');
+
         $this->commands([
             InstallToolkitCommand::class,
             MakeCrudCommand::class,

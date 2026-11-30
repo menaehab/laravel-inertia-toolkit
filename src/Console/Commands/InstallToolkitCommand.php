@@ -9,6 +9,7 @@ use Symfony\Component\Process\Process;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\multiselect;
+use function Laravel\Prompts\select;
 
 #[Signature('inertia-toolkit:install {--force : Overwrite existing published files}')]
 #[Description('Install and configure Laravel Inertia Toolkit resources and optional ecosystem packages')]
@@ -26,6 +27,7 @@ class InstallToolkitCommand extends Command
         'spatie/laravel-activitylog' => 'Spatie Activity Log (Model Audit Trail)',
         'maatwebsite/excel' => 'Maatwebsite Excel (Excel Import / Export)',
         'carlos-meneses/laravel-mpdf' => 'Laravel mPDF (PDF Generation with Arabic/RTL)',
+        'laravel-lang/common' => 'Laravel Lang (Arabic & English Framework Translations)',
     ];
 
     public function handle(): int
@@ -43,6 +45,7 @@ class InstallToolkitCommand extends Command
         }
 
         $this->handlePermissionSetup($selectedPackages, $force);
+        $this->handleLanguageSetup($selectedPackages, $force);
 
         $this->components->info('Laravel Inertia Toolkit installation complete!');
 
@@ -140,6 +143,82 @@ class InstallToolkitCommand extends Command
             $this->call('vendor:publish', [
                 '--provider' => 'Spatie\\Permission\\PermissionServiceProvider',
             ]);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $newlyInstalled
+     */
+    protected function handleLanguageSetup(array $newlyInstalled, bool $force): void
+    {
+        $installed = $this->getInstalledPackages();
+        $hasLaravelLang = in_array('laravel-lang/common', $newlyInstalled, true)
+            || in_array('laravel-lang/common', $installed, true);
+
+        $choice = select(
+            label: 'Which language(s) would you like to configure?',
+            options: [
+                'ar' => 'Arabic only (ar)',
+                'en' => 'English only (en)',
+                'both' => 'Both Arabic & English (ar + en)',
+                'skip' => 'Skip language setup',
+            ],
+            default: 'both',
+        );
+
+        if ($choice === 'skip') {
+            return;
+        }
+
+        $locales = $choice === 'both' ? ['ar', 'en'] : [$choice];
+
+        if ($hasLaravelLang) {
+            foreach ($locales as $locale) {
+                $this->components->info("Adding Laravel Lang locale: {$locale}");
+                $process = new Process(
+                    [PHP_BINARY, 'artisan', 'lang:add', $locale, '--no-interaction'],
+                    base_path(),
+                    timeout: 120
+                );
+                $process->run(function (string $type, string $buffer): void {
+                    $this->output->write($buffer);
+                });
+            }
+        }
+
+        $prefix = (string) config('inertia-toolkit.translation_prefix', 'keywords');
+
+        if (confirm("Create starter {$prefix}.php translation file(s) for ".implode(' & ', $locales).'?', true)) {
+            $this->createKeywordsFiles($locales, $prefix, $force);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $locales
+     */
+    protected function createKeywordsFiles(array $locales, string $prefix, bool $force): void
+    {
+        foreach ($locales as $locale) {
+            $source = __DIR__."/../../../resources/lang/{$locale}/keywords.php";
+            $target = lang_path("{$locale}/{$prefix}.php");
+
+            if (! file_exists($source)) {
+                continue;
+            }
+
+            if (file_exists($target) && ! $force) {
+                $this->components->warn("Skipped (already exists): lang/{$locale}/{$prefix}.php");
+
+                continue;
+            }
+
+            $dir = dirname($target);
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+
+            copy($source, $target);
+            $this->components->info("Created: lang/{$locale}/{$prefix}.php");
         }
     }
 
