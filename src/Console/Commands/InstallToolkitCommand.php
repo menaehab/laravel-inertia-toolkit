@@ -58,7 +58,10 @@ class InstallToolkitCommand extends Command
             label: 'Which toolkit assets would you like to publish?',
             options: [
                 'inertia-toolkit-config' => 'Config file (config/inertia-toolkit.php)',
-                'inertia-toolkit-ui' => 'React UI Components & Hooks (resources/js/)',
+                'inertia-toolkit-theme' => 'Base CSS theme & colors (resources/css/app.css)',
+                'inertia-toolkit-layout' => 'AppLayout, Sidebar & Navigation config (resources/js/layouts/)',
+                'inertia-toolkit-dashboard' => 'Starter Dashboard page (resources/js/pages/dashboard.tsx)',
+                'inertia-toolkit-ui' => 'React UI Components, Hooks & Types (resources/js/)',
                 'inertia-toolkit-skills' => 'AI Agent Skills (.agents/skills/)',
             ],
             default: ['inertia-toolkit-config'],

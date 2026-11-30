@@ -47,6 +47,19 @@ class InertiaToolkitServiceProvider extends ServiceProvider
         ], 'inertia-toolkit-types');
 
         $this->publishes([
+            __DIR__.'/../resources/css/app.css' => resource_path('css/app.css'),
+        ], 'inertia-toolkit-theme');
+
+        $this->publishes([
+            __DIR__.'/../resources/js/layouts' => resource_path('js/layouts'),
+            __DIR__.'/../resources/js/config/navigation.ts' => resource_path('js/config/navigation.ts'),
+        ], 'inertia-toolkit-layout');
+
+        $this->publishes([
+            __DIR__.'/../resources/js/pages/dashboard.tsx' => resource_path('js/pages/dashboard.tsx'),
+        ], 'inertia-toolkit-dashboard');
+
+        $this->publishes([
             __DIR__.'/../resources/js/components' => resource_path('js/components'),
             __DIR__.'/../resources/js/hooks' => resource_path('js/hooks'),
             __DIR__.'/../resources/js/types' => resource_path('js/types'),
