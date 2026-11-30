@@ -3,12 +3,12 @@ name: frontend-translations
 description: "Enforces strict internationalization (i18n) rules: all UI strings must be localized via Laravel translation files (e.g. lang/ar/keywords.php) and accessed using the t() hook. Strictly forbids hardcoded text (Arabic/English) in frontend code and bans fallback operators like t() || 'Fallback'."
 license: MIT
 metadata:
-  author: brothers-of-the-lord
+  author: mena-ehab
 ---
 
 # Frontend Translations & Localization Rules
 
-This skill enforces strict localization and translation guidelines across the entire codebase.
+This skill enforces strict localization and translation guidelines across the entire codebase, working seamlessly with the `useTranslation` hook from `mena-ehab/laravel-inertia-toolkit`.
 
 ## Core Rules
 

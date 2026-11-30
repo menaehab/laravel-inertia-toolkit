@@ -3,12 +3,14 @@ name: project-crud-architecture
 description: "Enforces the project's standardized CRUD architecture, code style, and conventions across Laravel models, controllers, requests, permissions, seeders, and React Inertia frontend components."
 license: MIT
 metadata:
-  author: brothers-of-the-lord
+  author: mena-ehab
 ---
 
 # Project CRUD Architecture & Coding Standards
 
-This skill defines the mandatory coding style, patterns, and architecture for all CRUD operations, models, requests, controllers, and frontend pages in this project.
+This skill defines the mandatory coding style, patterns, and architecture for all CRUD operations, models, requests, controllers, and frontend pages using `mena-ehab/laravel-inertia-toolkit`.
+
+> **Generator First**: Run `php artisan make:crud <ModelName> --all --columns="..."` to scaffold models, migrations, requests, controllers, TypeScript types, React Inertia pages, translation keys, and permissions automatically before customizing.
 
 ---
 
@@ -19,16 +21,18 @@ This skill defines the mandatory coding style, patterns, and architecture for al
   ```php
   namespace App\Models;
 
-  use App\Concerns\Filterable;
-  use App\Concerns\Searchable;
   use Illuminate\Database\Eloquent\Attributes\Fillable;
   use Illuminate\Database\Eloquent\Model;
   use Illuminate\Database\Eloquent\Relations\BelongsTo;
+  use MenaEhab\InertiaToolkit\Concerns\Filterable;
+  use MenaEhab\InertiaToolkit\Concerns\HasActivityLog;
+  use MenaEhab\InertiaToolkit\Concerns\Searchable;
+  use MenaEhab\InertiaToolkit\Concerns\Selectable;
 
   #[Fillable(['name', 'sector_id'])]
   class Group extends Model
   {
-      use Filterable, Searchable;
+      use Filterable, HasActivityLog, Searchable, Selectable;
 
       public function sector(): BelongsTo
       {
@@ -36,7 +40,7 @@ This skill defines the mandatory coding style, patterns, and architecture for al
       }
   }
   ```
-- **Traits**: Include `use Filterable, Searchable;` for all searchable and filterable resources.
+- **Toolkit Traits**: Use `Filterable`, `Searchable`, `Selectable`, and `HasActivityLog` from `MenaEhab\InertiaToolkit\Concerns`.
 
 ---
 
@@ -52,6 +56,7 @@ This skill defines the mandatory coding style, patterns, and architecture for al
   namespace App\Http\Requests\Groups;
 
   use Illuminate\Foundation\Http\FormRequest;
+  use MenaEhab\InertiaToolkit\Rules\PerPageRule;
 
   class SearchGroupRequest extends FormRequest
   {
@@ -65,7 +70,7 @@ This skill defines the mandatory coding style, patterns, and architecture for al
           return [
               'search' => ['nullable', 'string', 'max:255'],
               'sector_id' => ['nullable', 'exists:sectors,id'],
-              'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+              'per_page' => ['nullable', 'integer', new PerPageRule],
           ];
       }
   }
@@ -94,10 +99,10 @@ This skill defines the mandatory coding style, patterns, and architecture for al
       public static function middleware(): array
       {
           return [
-              new Middleware('permission:view_groups|manage_groups', only: ['index']),
-              new Middleware('permission:create_groups|manage_groups', only: ['create', 'store']),
-              new Middleware('permission:update_groups|manage_groups', only: ['edit', 'update']),
-              new Middleware('permission:manage_groups', only: ['destroy']),
+              new Middleware('permission:view_groups', only: ['index', 'show']),
+              new Middleware('permission:add_groups', only: ['create', 'store']),
+              new Middleware('permission:update_groups', only: ['edit', 'update']),
+              new Middleware('permission:delete_groups', only: ['destroy']),
           ];
       }
 
@@ -161,9 +166,9 @@ This skill defines the mandatory coding style, patterns, and architecture for al
 
 ## 4. Permissions & Seeders Standards
 
-- Add standard permissions in `PermissionSeeder`:
+- Add standard permissions in `PermissionSeeder` (`view_`, `add_`, `update_`, `delete_`):
   - `view_<resources>`
-  - `create_<resources>` (or `add_<resources>`)
+  - `add_<resources>`
   - `update_<resources>`
   - `delete_<resources>`
 - **Always clear permission cache** at the beginning of seeders:
@@ -203,15 +208,17 @@ export type GroupFilters = {
 
 ### C. Index Page (`resources/js/pages/<resources>/index.tsx`)
 - Uses `usePermission` to evaluate permissions:
-  - `const canEdit = can(['update_<resources>', 'manage_<resources>']);`
-  - `const canDelete = can('manage_<resources>');`
-- Uses `PageHeader` with `permission={['create_<resources>', 'manage_<resources>']}`.
-- Uses `TableFilters` with search and `SearchableSelect` filters.
-- Uses `DataTable` with TanStack columns. Omit action column if neither `canEdit` nor `canDelete` is true.
-- Uses `Modal` for delete confirmation.
-- Uses `Pagination` for links.
+  - `const canEdit = can('update_<resources>');`
+  - `const canDelete = can('delete_<resources>');`
+- Uses toolkit components (published via `inertia-toolkit-ui`):
+  - `PageHeader` with `permission="add_<resources>"`.
+  - `TableFilters` with search and `SearchableSelect` filters.
+  - `DataTable` (with built-in pagination and `per_page` selector). Omit action column if neither `canEdit` nor `canDelete` is true.
+  - `CardTable` for card-based table wrappers, `ExportDropdown` for PDF/Excel links, and `DatePicker` for date filters.
+  - `DeleteConfirmDialog` for delete confirmation.
+  - `useFlashToast` in layout/pages for flash notifications.
 
 ### D. Strict Translation Rule
 - **NEVER** hardcode English or Arabic strings in JSX/TSX.
 - **NEVER** use fallbacks like `t('keywords.key') || 'Fallback'`.
-- All translation keys must exist in `lang/ar/keywords.php`.
+- All translation keys must exist in `lang/ar/<translation_prefix>.php` (default `keywords.php`, configurable via `config('inertia-toolkit.translation_prefix')`).
