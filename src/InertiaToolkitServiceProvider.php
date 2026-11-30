@@ -1,0 +1,27 @@
+<?php
+
+namespace MenaEhab\InertiaToolkit;
+
+use Illuminate\Support\ServiceProvider;
+
+class InertiaToolkitServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(
+            __DIR__.'/../config/inertia-toolkit.php',
+            'inertia-toolkit'
+        );
+    }
+
+    public function boot(): void
+    {
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
+
+        $this->publishes([
+            __DIR__.'/../config/inertia-toolkit.php' => config_path('inertia-toolkit.php'),
+        ], 'inertia-toolkit-config');
+    }
+}
