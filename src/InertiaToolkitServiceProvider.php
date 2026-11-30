@@ -43,8 +43,13 @@ class InertiaToolkitServiceProvider extends ServiceProvider
         ], 'inertia-toolkit-hooks');
 
         $this->publishes([
+            __DIR__.'/../resources/js/types' => resource_path('js/types'),
+        ], 'inertia-toolkit-types');
+
+        $this->publishes([
             __DIR__.'/../resources/js/components' => resource_path('js/components'),
             __DIR__.'/../resources/js/hooks' => resource_path('js/hooks'),
+            __DIR__.'/../resources/js/types' => resource_path('js/types'),
         ], 'inertia-toolkit-ui');
 
         $this->publishes([
