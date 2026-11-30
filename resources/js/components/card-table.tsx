@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select';
 import useTranslation from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-import type { PaginatedData, PaginationLink } from '@/types';
+import type { PaginatedData, PaginationLink } from '@/types/pagination';
 
 export interface CardTableProps<T> {
     data: T[];

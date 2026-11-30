@@ -369,7 +369,8 @@ import {
     index as indexRoute,
     show as showRoute,
 } from '@/routes/{$ctx->kebabPlural}';
-import type { {$ctx->modelName}, PaginatedData } from '@/types';
+import type { {$ctx->modelName} } from '@/types';
+import type { PaginatedData } from '@/types/pagination';
 
 interface Props {
     {$listVar}: PaginatedData<{$ctx->modelName}>;

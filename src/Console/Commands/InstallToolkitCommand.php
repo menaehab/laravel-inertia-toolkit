@@ -55,20 +55,33 @@ class InstallToolkitCommand extends Command
 
     protected function publishToolkitAssets(bool $force): void
     {
-        $assets = multiselect(
+        $assetOptions = [
+            0 => 'Config file (config/inertia-toolkit.php)',
+            1 => 'Base CSS theme & colors (resources/css/app.css)',
+            2 => 'AppLayout, Sidebar & Navigation config (resources/js/layouts/)',
+            3 => 'Starter Dashboard page (resources/js/pages/dashboard.tsx)',
+            4 => 'React UI Components, Hooks & Types (resources/js/)',
+            5 => 'AI Agent Skills (.agents/skills/)',
+        ];
+
+        $tagMap = [
+            0 => 'inertia-toolkit-config',
+            1 => 'inertia-toolkit-theme',
+            2 => 'inertia-toolkit-layout',
+            3 => 'inertia-toolkit-dashboard',
+            4 => 'inertia-toolkit-ui',
+            5 => 'inertia-toolkit-skills',
+        ];
+
+        $selected = multiselect(
             label: 'Which toolkit assets would you like to publish?',
-            options: [
-                'inertia-toolkit-config' => 'Config file (config/inertia-toolkit.php)',
-                'inertia-toolkit-theme' => 'Base CSS theme & colors (resources/css/app.css)',
-                'inertia-toolkit-layout' => 'AppLayout, Sidebar & Navigation config (resources/js/layouts/)',
-                'inertia-toolkit-dashboard' => 'Starter Dashboard page (resources/js/pages/dashboard.tsx)',
-                'inertia-toolkit-ui' => 'React UI Components, Hooks & Types (resources/js/)',
-                'inertia-toolkit-skills' => 'AI Agent Skills (.agents/skills/)',
-            ],
-            default: ['inertia-toolkit-config'],
+            options: $assetOptions,
+            default: array_keys($assetOptions),
         );
 
-        foreach ($assets as $tag) {
+        foreach ($selected as $key) {
+            $tag = $tagMap[$key] ?? $key;
+
             if ($tag === 'inertia-toolkit-theme') {
                 $this->handleThemeSetup($force);
 
@@ -236,11 +249,9 @@ class InstallToolkitCommand extends Command
             }
         }
 
-        $prefix = (string) config('inertia-toolkit.translation_prefix', 'keywords');
+        $prefix = (string) (config('inertia-toolkit.translation_prefix') ?: 'keywords');
 
-        if (confirm("Create starter {$prefix}.php translation file(s) for ".implode(' & ', $locales).'?', true)) {
-            $this->createKeywordsFiles($locales, $prefix, $force);
-        }
+        $this->createKeywordsFiles($locales, $prefix, $force);
     }
 
     /**
@@ -253,6 +264,8 @@ class InstallToolkitCommand extends Command
             $target = lang_path("{$locale}/{$prefix}.php");
 
             if (! file_exists($source)) {
+                $this->components->warn("Missing starter translation stub: resources/lang/{$locale}/keywords.php");
+
                 continue;
             }
 
@@ -267,7 +280,12 @@ class InstallToolkitCommand extends Command
                 mkdir($dir, 0755, true);
             }
 
-            copy($source, $target);
+            if (! copy($source, $target)) {
+                $this->components->error("Failed to create: lang/{$locale}/{$prefix}.php");
+
+                continue;
+            }
+
             $this->components->info("Created: lang/{$locale}/{$prefix}.php");
         }
     }
