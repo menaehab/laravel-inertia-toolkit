@@ -5,6 +5,7 @@ namespace MenaEhab\InertiaToolkit\Console\Commands;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use MenaEhab\InertiaToolkit\Support\ThemeGenerator;
 use Symfony\Component\Process\Process;
 
 use function Laravel\Prompts\confirm;
@@ -58,18 +59,67 @@ class InstallToolkitCommand extends Command
             label: 'Which toolkit assets would you like to publish?',
             options: [
                 'inertia-toolkit-config' => 'Config file (config/inertia-toolkit.php)',
-                'inertia-toolkit-ui' => 'React UI Components & Hooks (resources/js/)',
+                'inertia-toolkit-theme' => 'Base CSS theme & colors (resources/css/app.css)',
+                'inertia-toolkit-layout' => 'AppLayout, Sidebar & Navigation config (resources/js/layouts/)',
+                'inertia-toolkit-dashboard' => 'Starter Dashboard page (resources/js/pages/dashboard.tsx)',
+                'inertia-toolkit-ui' => 'React UI Components, Hooks & Types (resources/js/)',
                 'inertia-toolkit-skills' => 'AI Agent Skills (.agents/skills/)',
             ],
             default: ['inertia-toolkit-config'],
         );
 
         foreach ($assets as $tag) {
+            if ($tag === 'inertia-toolkit-theme') {
+                $this->handleThemeSetup($force);
+
+                continue;
+            }
+
             $this->call('vendor:publish', [
                 '--tag' => $tag,
                 '--force' => $force,
             ]);
         }
+    }
+
+    protected function handleThemeSetup(bool $force): void
+    {
+        $target = resource_path('css/app.css');
+
+        if (file_exists($target) && ! $force && ! confirm('resources/css/app.css already exists. Overwrite with a toolkit theme?', false)) {
+            $this->components->warn('Skipped: resources/css/app.css');
+
+            return;
+        }
+
+        $presetOptions = [];
+        foreach (ThemeGenerator::PRESETS as $key => $info) {
+            $presetOptions[$key] = $info['label'];
+        }
+
+        $preset = select(
+            label: 'Choose a color theme preset:',
+            options: $presetOptions,
+            default: 'violet',
+        );
+
+        $mode = select(
+            label: 'Which appearance mode(s) do you want?',
+            options: [
+                'both' => 'Both Light & Dark mode',
+                'light' => 'Light mode only',
+                'dark' => 'Dark mode only',
+            ],
+            default: 'both',
+        );
+
+        $dir = dirname($target);
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        file_put_contents($target, ThemeGenerator::generate($preset, $mode));
+        $this->components->info("Generated resources/css/app.css with [{$preset}] theme ({$mode} mode).");
     }
 
     /**

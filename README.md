@@ -26,6 +26,9 @@ You can also publish specific asset groups individually:
 | Tag | Description |
 | --- | --- |
 | `inertia-toolkit-config` | `config/inertia-toolkit.php` |
+| `inertia-toolkit-theme` | Base Tailwind v4 theme colors, Cairo font & dark mode (`resources/css/app.css`) |
+| `inertia-toolkit-layout` | `AppLayout`, `AppSidebarLayout`, and navigation config (`resources/js/layouts/`, `resources/js/config/navigation.ts`) |
+| `inertia-toolkit-dashboard` | Starter KPI Dashboard page (`resources/js/pages/dashboard.tsx`) |
 | `inertia-toolkit-ui` | React components, hooks, and base TypeScript types (`resources/js/`) |
 | `inertia-toolkit-components` | React UI components only (`DataTable`, `CardTable`, `TableFilters`, `PageHeader`, `SearchableSelect`, `DeleteConfirmDialog`, `ExportDropdown`, `DatePicker`) |
 | `inertia-toolkit-hooks` | React hooks (`useTranslation`, `usePermission`, `useFlashToast`, `useDateFormatter`, `useAppearance`) |

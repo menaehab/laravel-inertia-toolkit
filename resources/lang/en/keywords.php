@@ -49,4 +49,17 @@ return [
     'model_has_been_created' => ':model has been created',
     'model_has_been_updated' => ':model has been updated',
     'model_has_been_deleted' => ':model has been deleted',
+
+    // Navigation & Dashboard
+    'overview' => 'Overview',
+    'dashboard' => 'Dashboard',
+    'management' => 'Management',
+    'users' => 'Users',
+    'settings' => 'Settings',
+    'welcome_back' => 'Welcome back, here is a quick summary of your system.',
+    'total_users' => 'Total Users',
+    'active_records' => 'Active Records',
+    'recent_activity' => 'Recent Activity',
+    'system_status' => 'System Status',
+    'operational' => 'Operational',
 ];

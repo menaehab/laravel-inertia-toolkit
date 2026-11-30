@@ -49,4 +49,17 @@ return [
     'model_has_been_created' => 'تم إنشاء :model',
     'model_has_been_updated' => 'تم تعديل :model',
     'model_has_been_deleted' => 'تم حذف :model',
+
+    // Navigation & Dashboard
+    'overview' => 'نظرة عامة',
+    'dashboard' => 'لوحة التحكم',
+    'management' => 'الإدارة',
+    'users' => 'المستخدمين',
+    'settings' => 'الإعدادات',
+    'welcome_back' => 'مرحباً بعودتك، إليك ملخص سريع للنظام.',
+    'total_users' => 'إجمالي المستخدمين',
+    'active_records' => 'السجلات النشطة',
+    'recent_activity' => 'النشاط الأخير',
+    'system_status' => 'حالة النظام',
+    'operational' => 'يعمل بكفاءة',
 ];
