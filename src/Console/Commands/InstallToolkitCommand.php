@@ -31,6 +31,19 @@ class InstallToolkitCommand extends Command
         'laravel-lang/common' => 'Laravel Lang (Arabic & English Framework Translations)',
     ];
 
+    /**
+     * Vendor publish arguments for newly installed optional packages.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const PACKAGE_PUBLISH_ARGS = [
+        'spatie/laravel-permission' => ['--provider=Spatie\\Permission\\PermissionServiceProvider'],
+        'spatie/laravel-medialibrary' => ['--provider=Spatie\\MediaLibrary\\MediaLibraryServiceProvider'],
+        'spatie/laravel-activitylog' => ['--provider=Spatie\\Activitylog\\ActivitylogServiceProvider'],
+        'maatwebsite/excel' => ['--provider=Maatwebsite\\Excel\\ExcelServiceProvider', '--tag=config'],
+        'carlos-meneses/laravel-mpdf' => ['--tag=mpdf-config'],
+    ];
+
     public function handle(): int
     {
         $force = (bool) $this->option('force');
@@ -41,8 +54,8 @@ class InstallToolkitCommand extends Command
 
         $selectedPackages = $this->promptOptionalPackages();
 
-        if ($selectedPackages !== []) {
-            $this->installComposerPackages($selectedPackages);
+        if ($selectedPackages !== [] && $this->installComposerPackages($selectedPackages)) {
+            $this->publishInstalledPackageAssets($selectedPackages, $force);
         }
 
         $this->handlePermissionSetup($selectedPackages, $force);
@@ -163,7 +176,7 @@ class InstallToolkitCommand extends Command
     /**
      * @param  array<int, string>  $packages
      */
-    protected function installComposerPackages(array $packages): void
+    protected function installComposerPackages(array $packages): bool
     {
         $this->components->info('Installing: '.implode(', ', $packages));
 
@@ -179,6 +192,42 @@ class InstallToolkitCommand extends Command
 
         if (! $process->isSuccessful()) {
             $this->components->error('Failed to install one or more Composer packages.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Publish config and migration files for newly installed packages in a fresh
+     * Artisan subprocess so their newly discovered service providers are loaded.
+     *
+     * @param  array<int, string>  $newlyInstalled
+     */
+    protected function publishInstalledPackageAssets(array $newlyInstalled, bool $force): void
+    {
+        $publishable = array_values(array_filter(
+            $newlyInstalled,
+            fn (string $package): bool => array_key_exists($package, self::PACKAGE_PUBLISH_ARGS)
+        ));
+
+        if ($publishable === []) {
+            return;
+        }
+
+        foreach ($publishable as $package) {
+            $this->components->info("Publishing assets for {$package}...");
+
+            $args = ['vendor:publish', ...self::PACKAGE_PUBLISH_ARGS[$package], '--no-interaction'];
+
+            if ($force) {
+                $args[] = '--force';
+            }
+
+            if (! $this->runArtisanSubprocess($args)) {
+                $this->components->warn("Could not publish assets for {$package}.");
+            }
         }
     }
 
@@ -198,13 +247,6 @@ class InstallToolkitCommand extends Command
             $this->call('vendor:publish', [
                 '--tag' => 'inertia-toolkit-seeders',
                 '--force' => $force,
-            ]);
-        }
-
-        if (in_array('spatie/laravel-permission', $newlyInstalled, true)
-            && confirm('Publish Spatie Permission config and migrations now?', true)) {
-            $this->call('vendor:publish', [
-                '--provider' => 'Spatie\\Permission\\PermissionServiceProvider',
             ]);
         }
     }
@@ -238,14 +280,7 @@ class InstallToolkitCommand extends Command
         if ($hasLaravelLang) {
             foreach ($locales as $locale) {
                 $this->components->info("Adding Laravel Lang locale: {$locale}");
-                $process = new Process(
-                    [PHP_BINARY, 'artisan', 'lang:add', $locale, '--no-interaction'],
-                    base_path(),
-                    timeout: 120
-                );
-                $process->run(function (string $type, string $buffer): void {
-                    $this->output->write($buffer);
-                });
+                $this->runArtisanSubprocess(['lang:add', $locale, '--no-interaction']);
             }
         }
 
@@ -306,5 +341,23 @@ class InstallToolkitCommand extends Command
         }
 
         return array_keys($data['require'] ?? []);
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     */
+    protected function runArtisanSubprocess(array $arguments, int $timeout = 120): bool
+    {
+        $process = new Process(
+            [PHP_BINARY, 'artisan', ...$arguments],
+            base_path(),
+            timeout: $timeout
+        );
+
+        $process->run(function (string $type, string $buffer): void {
+            $this->output->write($buffer);
+        });
+
+        return $process->isSuccessful();
     }
 }
