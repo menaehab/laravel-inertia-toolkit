@@ -1,0 +1,13 @@
+{
+    "name": "mena-ehab/laravel-inertia-toolkit",
+    "description": "A collection of reusable tools, generators, components, and hooks for faster Laravel + Inertia.js + React development.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Mena Ehab",
+            "email": "127118141+menaehab@users.noreply.github.com"
+        }
+    ],
+    "require": {}
+}
