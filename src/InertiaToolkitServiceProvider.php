@@ -3,6 +3,7 @@
 namespace MenaEhab\InertiaToolkit;
 
 use Illuminate\Support\ServiceProvider;
+use MenaEhab\InertiaToolkit\Console\Commands\InstallToolkitCommand;
 use MenaEhab\InertiaToolkit\Console\Commands\MakeCrudCommand;
 
 class InertiaToolkitServiceProvider extends ServiceProvider
@@ -47,6 +48,7 @@ class InertiaToolkitServiceProvider extends ServiceProvider
         ], 'inertia-toolkit-ui');
 
         $this->commands([
+            InstallToolkitCommand::class,
             MakeCrudCommand::class,
         ]);
     }
