@@ -33,6 +33,19 @@ class InertiaToolkitServiceProvider extends ServiceProvider
             __DIR__.'/../.agents/skills' => base_path('.agents/skills'),
         ], 'inertia-toolkit-skills');
 
+        $this->publishes([
+            __DIR__.'/../resources/js/components' => resource_path('js/components'),
+        ], 'inertia-toolkit-components');
+
+        $this->publishes([
+            __DIR__.'/../resources/js/hooks' => resource_path('js/hooks'),
+        ], 'inertia-toolkit-hooks');
+
+        $this->publishes([
+            __DIR__.'/../resources/js/components' => resource_path('js/components'),
+            __DIR__.'/../resources/js/hooks' => resource_path('js/hooks'),
+        ], 'inertia-toolkit-ui');
+
         $this->commands([
             MakeCrudCommand::class,
         ]);
