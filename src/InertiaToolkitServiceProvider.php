@@ -3,6 +3,7 @@
 namespace MenaEhab\InertiaToolkit;
 
 use Illuminate\Support\ServiceProvider;
+use MenaEhab\InertiaToolkit\Console\Commands\MakeCrudCommand;
 
 class InertiaToolkitServiceProvider extends ServiceProvider
 {
@@ -31,5 +32,9 @@ class InertiaToolkitServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../.agents/skills' => base_path('.agents/skills'),
         ], 'inertia-toolkit-skills');
+
+        $this->commands([
+            MakeCrudCommand::class,
+        ]);
     }
 }
