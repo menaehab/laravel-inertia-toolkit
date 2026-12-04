@@ -51,14 +51,18 @@ TS;
     }
 
     /**
+     * @param  array<int, string>|null  $methods
      * @return array<int, string>
      */
-    public function generatePagesAndForm(CrudContext $ctx, bool $force = false): array
+    public function generatePagesAndForm(CrudContext $ctx, bool $force = false, ?array $methods = null): array
     {
         $results = [];
+        $allowed = $methods ?? ['index', 'create', 'edit', 'show'];
 
-        $formPath = resource_path("js/components/forms/{$ctx->kebabSingular}-form.tsx");
-        $results[] = $this->writeIfNeeded($formPath, $this->buildFormComponent($ctx), $force, "resources/js/components/forms/{$ctx->kebabSingular}-form.tsx");
+        if (in_array('create', $allowed, true) || in_array('edit', $allowed, true)) {
+            $formPath = resource_path("js/components/forms/{$ctx->kebabSingular}-form.tsx");
+            $results[] = $this->writeIfNeeded($formPath, $this->buildFormComponent($ctx), $force, "resources/js/components/forms/{$ctx->kebabSingular}-form.tsx");
+        }
 
         $pages = [
             'index' => $this->buildIndexPage($ctx),
@@ -68,6 +72,10 @@ TS;
         ];
 
         foreach ($pages as $page => $content) {
+            if (! in_array($page, $allowed, true)) {
+                continue;
+            }
+
             $path = resource_path("js/pages/{$ctx->kebabPlural}/{$page}.tsx");
             $results[] = $this->writeIfNeeded($path, $content, $force, "resources/js/pages/{$ctx->kebabPlural}/{$page}.tsx");
         }

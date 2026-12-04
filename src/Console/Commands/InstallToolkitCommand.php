@@ -5,6 +5,7 @@ namespace MenaEhab\InertiaToolkit\Console\Commands;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use MenaEhab\InertiaToolkit\Support\ThemeGenerator;
 use Symfony\Component\Process\Process;
 
@@ -47,6 +48,10 @@ class InstallToolkitCommand extends Command
     public function handle(): int
     {
         $force = (bool) $this->option('force');
+
+        if (! $force) {
+            $force = confirm('Overwrite existing published files?', true);
+        }
 
         $this->components->info('Setting up Laravel Inertia Toolkit...');
 
@@ -101,11 +106,38 @@ class InstallToolkitCommand extends Command
                 continue;
             }
 
+            if ($tag === 'inertia-toolkit-ui' && $force) {
+                $this->cleanExistingComponents();
+            }
+
             $this->call('vendor:publish', [
                 '--tag' => $tag,
                 '--force' => $force,
             ]);
         }
+    }
+
+    protected function cleanExistingComponents(): void
+    {
+        $componentsPath = resource_path('js/components');
+
+        if (! is_dir($componentsPath)) {
+            return;
+        }
+
+        foreach (File::files($componentsPath) as $file) {
+            File::delete($file->getPathname());
+        }
+
+        foreach (File::directories($componentsPath) as $directory) {
+            if (basename($directory) === 'ui') {
+                continue;
+            }
+
+            File::deleteDirectory($directory);
+        }
+
+        $this->components->info('Cleaned existing files in resources/js/components (preserved ui/).');
     }
 
     protected function handleThemeSetup(bool $force): void
@@ -155,21 +187,31 @@ class InstallToolkitCommand extends Command
     {
         $installed = $this->getInstalledPackages();
         $options = [];
+        $packageMap = [];
+        $index = 1;
 
         foreach (self::OPTIONAL_PACKAGES as $package => $label) {
             $suffix = in_array($package, $installed, true) ? ' [installed]' : '';
-            $options[$package] = $label.$suffix;
+            $options[$index] = $label.$suffix;
+            $packageMap[$index] = $package;
+            $index++;
         }
 
         $selected = multiselect(
             label: 'Select optional ecosystem packages to install via Composer:',
             options: $options,
-            hint: 'Space to toggle, Enter to confirm (leave empty to skip)',
+            default: array_keys($options),
+            hint: 'Space to toggle, Enter to confirm',
+        );
+
+        $selectedPackages = array_map(
+            fn (int|string $key): string => $packageMap[$key] ?? (string) $key,
+            $selected
         );
 
         return array_values(array_filter(
-            $selected,
-            fn (string $package) => ! in_array($package, $installed, true)
+            $selectedPackages,
+            fn (string $package): bool => ! in_array($package, $installed, true)
         ));
     }
 
