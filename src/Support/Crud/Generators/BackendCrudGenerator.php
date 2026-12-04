@@ -190,24 +190,37 @@ PHP;
     }
 
     /**
+     * @param  array<int, string>|null  $methods
      * @return array<int, string>
      */
-    public function generateFormRequests(CrudContext $ctx, bool $force = false): array
+    public function generateFormRequests(CrudContext $ctx, bool $force = false, ?array $methods = null): array
     {
+        $allowed = $methods ?? ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'];
         $dir = app_path("Http/Requests/{$ctx->pluralModel}");
         $this->ensureDirectoryExists($dir);
 
         $results = [];
 
-        $searchPath = "{$dir}/Search{$ctx->modelName}Request.php";
-        if (! $this->files->exists($searchPath) || $force) {
-            $this->files->put($searchPath, $this->buildSearchRequestContent($ctx));
-            $results[] = "Created: app/Http/Requests/{$ctx->pluralModel}/Search{$ctx->modelName}Request.php";
-        } else {
-            $results[] = "Skipped (exists): app/Http/Requests/{$ctx->pluralModel}/Search{$ctx->modelName}Request.php";
+        if (in_array('index', $allowed, true)) {
+            $searchPath = "{$dir}/Search{$ctx->modelName}Request.php";
+            if (! $this->files->exists($searchPath) || $force) {
+                $this->files->put($searchPath, $this->buildSearchRequestContent($ctx));
+                $results[] = "Created: app/Http/Requests/{$ctx->pluralModel}/Search{$ctx->modelName}Request.php";
+            } else {
+                $results[] = "Skipped (exists): app/Http/Requests/{$ctx->pluralModel}/Search{$ctx->modelName}Request.php";
+            }
         }
 
-        foreach (['Store', 'Update'] as $type) {
+        $writeMap = [
+            'store' => 'Store',
+            'update' => 'Update',
+        ];
+
+        foreach ($writeMap as $method => $type) {
+            if (! in_array($method, $allowed, true)) {
+                continue;
+            }
+
             $path = "{$dir}/{$type}{$ctx->modelName}Request.php";
             if (! $this->files->exists($path) || $force) {
                 $this->files->put($path, $this->buildWriteRequestContent($ctx, $type));
@@ -220,7 +233,63 @@ PHP;
         return $results;
     }
 
-    public function generateController(CrudContext $ctx, bool $force = false): string
+    public function generateResource(CrudContext $ctx, bool $force = false): string
+    {
+        $path = app_path("Http/Resources/{$ctx->modelName}Resource.php");
+
+        if ($this->files->exists($path) && ! $force) {
+            return "Skipped (exists): app/Http/Resources/{$ctx->modelName}Resource.php";
+        }
+
+        $fieldLines = ["            'id' => \$this->id,"];
+
+        foreach ($ctx->columns as $col) {
+            $fieldLines[] = "            '{$col->name}' => \$this->{$col->name},";
+        }
+
+        foreach ($ctx->foreignKeyColumns() as $fk) {
+            $relationName = $fk->relationName();
+            $fieldLines[] = "            '{$relationName}' => \$this->whenLoaded('{$relationName}'),";
+        }
+
+        $fieldLines[] = "            'created_at' => \$this->created_at?->toISOString(),";
+        $fieldLines[] = "            'updated_at' => \$this->updated_at?->toISOString(),";
+
+        $fieldsBlock = implode("\n", $fieldLines);
+
+        $content = <<<PHP
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class {$ctx->modelName}Resource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request \$request): array
+    {
+        return [
+{$fieldsBlock}
+        ];
+    }
+}
+
+PHP;
+
+        $this->ensureDirectoryExists(dirname($path));
+        $this->files->put($path, $content);
+
+        return "Created: app/Http/Resources/{$ctx->modelName}Resource.php";
+    }
+
+    /**
+     * @param  array<int, string>|null  $methods
+     */
+    public function generateController(CrudContext $ctx, bool $force = false, ?array $methods = null): string
     {
         $path = app_path("Http/Controllers/{$ctx->modelName}Controller.php");
 
@@ -228,6 +297,7 @@ PHP;
             return "Skipped (exists): app/Http/Controllers/{$ctx->modelName}Controller.php";
         }
 
+        $allowed = $methods ?? ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'];
         $displayCol = $ctx->displayColumn();
         $relations = array_map(fn (CrudColumn $col) => "'{$col->relationName()}'", $ctx->foreignKeyColumns());
         $withChain = $relations !== []
@@ -237,26 +307,12 @@ PHP;
             ? "\n        \${$ctx->camelSingular}->load([".implode(', ', $relations)."]);\n"
             : '';
 
-        $content = <<<PHP
-<?php
+        $imports = $this->buildWebControllerImports($ctx, $allowed);
+        $middlewares = $this->buildPermissionMiddlewares($ctx, $allowed);
+        $methodBlocks = [];
 
-namespace App\Http\Controllers;
-
-use App\Http\Requests\\{$ctx->pluralModel}\Search{$ctx->modelName}Request;
-use App\Http\Requests\\{$ctx->pluralModel}\Store{$ctx->modelName}Request;
-use App\Http\Requests\\{$ctx->pluralModel}\Update{$ctx->modelName}Request;
-use App\Models\\{$ctx->modelName};
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Routing\Attributes\Controllers\Middleware;
-use Inertia\Inertia;
-use Inertia\Response;
-
-#[Middleware('permission:view_{$ctx->snakePlural}', only: ['index', 'show'])]
-#[Middleware('permission:add_{$ctx->snakePlural}', only: ['create', 'store'])]
-#[Middleware('permission:update_{$ctx->snakePlural}', only: ['edit', 'update'])]
-#[Middleware('permission:delete_{$ctx->snakePlural}', only: ['destroy'])]
-class {$ctx->modelName}Controller extends Controller
-{
+        if (in_array('index', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function index(Search{$ctx->modelName}Request \$request): Response
     {
         \$validated = \$request->validated();
@@ -275,12 +331,20 @@ class {$ctx->modelName}Controller extends Controller
             ],
         ]);
     }
+PHP;
+        }
 
+        if (in_array('create', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function create(): Response
     {
         return Inertia::render('{$ctx->kebabPlural}/create');
     }
+PHP;
+        }
 
+        if (in_array('store', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function store(Store{$ctx->modelName}Request \$request): RedirectResponse
     {
         {$ctx->modelName}::create(\$request->validated());
@@ -288,21 +352,33 @@ class {$ctx->modelName}Controller extends Controller
         return redirect()->route('{$ctx->kebabPlural}.index')
             ->with('success', \$this->createdMessage('{$ctx->snakeSingular}'));
     }
+PHP;
+        }
 
+        if (in_array('show', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function show({$ctx->modelName} \${$ctx->camelSingular}): Response
     {{$showLoad}
         return Inertia::render('{$ctx->kebabPlural}/show', [
             '{$ctx->camelSingular}' => \${$ctx->camelSingular},
         ]);
     }
+PHP;
+        }
 
+        if (in_array('edit', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function edit({$ctx->modelName} \${$ctx->camelSingular}): Response
     {
         return Inertia::render('{$ctx->kebabPlural}/edit', [
             '{$ctx->camelSingular}' => \${$ctx->camelSingular},
         ]);
     }
+PHP;
+        }
 
+        if (in_array('update', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function update(Update{$ctx->modelName}Request \$request, {$ctx->modelName} \${$ctx->camelSingular}): RedirectResponse
     {
         \${$ctx->camelSingular}->update(\$request->validated());
@@ -310,7 +386,11 @@ class {$ctx->modelName}Controller extends Controller
         return redirect()->route('{$ctx->kebabPlural}.index')
             ->with('success', \$this->updatedMessage('{$ctx->snakeSingular}'));
     }
+PHP;
+        }
 
+        if (in_array('destroy', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
     public function destroy({$ctx->modelName} \${$ctx->camelSingular}): RedirectResponse
     {
         \${$ctx->camelSingular}->delete();
@@ -318,6 +398,21 @@ class {$ctx->modelName}Controller extends Controller
         return redirect()->route('{$ctx->kebabPlural}.index')
             ->with('success', \$this->deletedMessage('{$ctx->snakeSingular}'));
     }
+PHP;
+        }
+
+        $body = implode("\n\n", $methodBlocks);
+
+        $content = <<<PHP
+<?php
+
+namespace App\Http\Controllers;
+
+{$imports}
+
+{$middlewares}class {$ctx->modelName}Controller extends Controller
+{
+{$body}
 }
 
 PHP;
@@ -326,6 +421,206 @@ PHP;
         $this->files->put($path, $content);
 
         return "Created: app/Http/Controllers/{$ctx->modelName}Controller.php";
+    }
+
+    /**
+     * @param  array<int, string>|null  $methods
+     */
+    public function generateApiController(CrudContext $ctx, bool $force = false, ?array $methods = null): string
+    {
+        $path = app_path("Http/Controllers/Api/{$ctx->modelName}Controller.php");
+
+        if ($this->files->exists($path) && ! $force) {
+            return "Skipped (exists): app/Http/Controllers/Api/{$ctx->modelName}Controller.php";
+        }
+
+        $allowed = array_values(array_intersect(
+            $methods ?? ['index', 'store', 'show', 'update', 'destroy'],
+            ['index', 'store', 'show', 'update', 'destroy']
+        ));
+
+        $displayCol = $ctx->displayColumn();
+        $relations = array_map(fn (CrudColumn $col) => "'{$col->relationName()}'", $ctx->foreignKeyColumns());
+        $withChain = $relations !== []
+            ? "\n            ->with([".implode(', ', $relations).'])'
+            : '';
+        $showLoad = $relations !== []
+            ? "\n        \${$ctx->camelSingular}->load([".implode(', ', $relations)."]);\n"
+            : '';
+
+        $imports = $this->buildApiControllerImports($ctx, $allowed);
+        $middlewares = $this->buildPermissionMiddlewares($ctx, $allowed);
+        $methodBlocks = [];
+
+        if (in_array('index', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
+    public function index(Search{$ctx->modelName}Request \$request): AnonymousResourceCollection
+    {
+        \$validated = \$request->validated();
+
+        \${$ctx->camelPlural} = {$ctx->modelName}::query(){$withChain}
+            ->search(\$validated['search'] ?? '', '{$displayCol}')
+            ->latest()
+            ->paginate(\$validated['per_page'] ?? 10);
+
+        return {$ctx->modelName}Resource::collection(\${$ctx->camelPlural});
+    }
+PHP;
+        }
+
+        if (in_array('store', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
+    public function store(Store{$ctx->modelName}Request \$request): JsonResponse
+    {
+        \${$ctx->camelSingular} = {$ctx->modelName}::create(\$request->validated());
+
+        return (new {$ctx->modelName}Resource(\${$ctx->camelSingular}))
+            ->response()
+            ->setStatusCode(201);
+    }
+PHP;
+        }
+
+        if (in_array('show', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
+    public function show({$ctx->modelName} \${$ctx->camelSingular}): {$ctx->modelName}Resource
+    {{$showLoad}
+        return new {$ctx->modelName}Resource(\${$ctx->camelSingular});
+    }
+PHP;
+        }
+
+        if (in_array('update', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
+    public function update(Update{$ctx->modelName}Request \$request, {$ctx->modelName} \${$ctx->camelSingular}): {$ctx->modelName}Resource
+    {
+        \${$ctx->camelSingular}->update(\$request->validated());
+
+        return new {$ctx->modelName}Resource(\${$ctx->camelSingular});
+    }
+PHP;
+        }
+
+        if (in_array('destroy', $allowed, true)) {
+            $methodBlocks[] = <<<PHP
+    public function destroy({$ctx->modelName} \${$ctx->camelSingular}): Response
+    {
+        \${$ctx->camelSingular}->delete();
+
+        return response()->noContent();
+    }
+PHP;
+        }
+
+        $body = implode("\n\n", $methodBlocks);
+
+        $content = <<<PHP
+<?php
+
+namespace App\Http\Controllers\Api;
+
+{$imports}
+
+{$middlewares}class {$ctx->modelName}Controller extends Controller
+{
+{$body}
+}
+
+PHP;
+
+        $this->ensureDirectoryExists(dirname($path));
+        $this->files->put($path, $content);
+
+        return "Created: app/Http/Controllers/Api/{$ctx->modelName}Controller.php";
+    }
+
+    /**
+     * @param  array<int, string>  $allowed
+     */
+    protected function buildWebControllerImports(CrudContext $ctx, array $allowed): string
+    {
+        $imports = [
+            "use App\\Models\\{$ctx->modelName};",
+            'use Illuminate\\Routing\\Attributes\\Controllers\\Middleware;',
+        ];
+
+        if (in_array('index', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Search{$ctx->modelName}Request;";
+        }
+        if (in_array('store', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Store{$ctx->modelName}Request;";
+        }
+        if (in_array('update', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Update{$ctx->modelName}Request;";
+        }
+        if (array_intersect(['store', 'update', 'destroy'], $allowed) !== []) {
+            $imports[] = 'use Illuminate\\Http\\RedirectResponse;';
+        }
+        if (array_intersect(['index', 'create', 'show', 'edit'], $allowed) !== []) {
+            $imports[] = 'use Inertia\\Inertia;';
+            $imports[] = 'use Inertia\\Response;';
+        }
+
+        sort($imports);
+
+        return implode("\n", $imports);
+    }
+
+    /**
+     * @param  array<int, string>  $allowed
+     */
+    protected function buildApiControllerImports(CrudContext $ctx, array $allowed): string
+    {
+        $imports = [
+            'use App\\Http\\Controllers\\Controller;',
+            "use App\\Http\\Resources\\{$ctx->modelName}Resource;",
+            "use App\\Models\\{$ctx->modelName};",
+            'use Illuminate\\Routing\\Attributes\\Controllers\\Middleware;',
+        ];
+
+        if (in_array('index', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Search{$ctx->modelName}Request;";
+            $imports[] = 'use Illuminate\\Http\\Resources\\Json\\AnonymousResourceCollection;';
+        }
+        if (in_array('store', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Store{$ctx->modelName}Request;";
+            $imports[] = 'use Illuminate\\Http\\JsonResponse;';
+        }
+        if (in_array('update', $allowed, true)) {
+            $imports[] = "use App\\Http\\Requests\\{$ctx->pluralModel}\\Update{$ctx->modelName}Request;";
+        }
+        if (in_array('destroy', $allowed, true)) {
+            $imports[] = 'use Illuminate\\Http\\Response;';
+        }
+
+        sort($imports);
+
+        return implode("\n", $imports);
+    }
+
+    /**
+     * @param  array<int, string>  $allowed
+     */
+    protected function buildPermissionMiddlewares(CrudContext $ctx, array $allowed): string
+    {
+        $groups = [
+            'view' => array_values(array_intersect(['index', 'show'], $allowed)),
+            'add' => array_values(array_intersect(['create', 'store'], $allowed)),
+            'update' => array_values(array_intersect(['edit', 'update'], $allowed)),
+            'delete' => array_values(array_intersect(['destroy'], $allowed)),
+        ];
+
+        $lines = [];
+        foreach ($groups as $action => $only) {
+            if ($only === []) {
+                continue;
+            }
+
+            $onlyList = implode(', ', array_map(fn (string $m): string => "'{$m}'", $only));
+            $lines[] = "#[Middleware('permission:{$action}_{$ctx->snakePlural}', only: [{$onlyList}])]";
+        }
+
+        return $lines !== [] ? implode("\n", $lines)."\n" : '';
     }
 
     public function registerPermissions(CrudContext $ctx): string
